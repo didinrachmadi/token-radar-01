@@ -319,7 +319,7 @@
           el('div', { class: 'bar', 'aria-hidden': 'true' }, el('i', { style: 'width:' + Math.max(3, Math.round((item.implied / max) * 100)) + '%' })),
           el('span', { class: 'num', text: fmtUsd(item.implied) })
         )),
-        el('td', null, el('span', { class: 'tag grey', text: 'NO TOKEN' }))
+        el('td', null, el('span', { class: 'tag grey', text: 'NO TOKEN ON RECORD' }))
       );
       tbody.appendChild(tr);
     });
@@ -400,7 +400,7 @@
       });
       return el('div', { class: 'slider' }, el('label', null, label, value), input);
     }
-    sandboxNote = el('span', { class: 'sandbox-note', text: 'Change a constant and the board re-scores live. The ranked board above uses the published constants until you move a slider.' });
+    sandboxNote = el('span', { class: 'sandbox-note', text: 'Change a constant and the board re-scores live. The ranked board below uses the published constants until you move a slider.' });
     var reset = el('button', { class: 'button', type: 'button', text: 'Reset to published model', onclick: function () { state.sandbox = null; buildShell(); } });
     return el('section', { class: 'panel sandbox' },
       el('div', { class: 'sandbox-head' }, el('h2', { text: 'Model sandbox' }), reset),
@@ -467,13 +467,21 @@
         el('div', null, el('span', { text: 'Base (TVL x ' + model.base_multiple + ')' }), el('b', { class: 'num', text: fmtUsd(base) })),
         el('div', null, el('span', { text: 'Seven-day growth' }), el('b', { class: 'num', text: fmtPct(row.change_7d) + '  →  x' + growthMult.toFixed(2) })),
         el('div', null, el('span', { text: 'Age with no token' }), el('b', { class: 'num', text: fmtAge(row.age_days) + '  →  x' + maturity.toFixed(2) })),
-        el('div', null, el('span', { text: 'Chains (' + (row.chains ? row.chains.length : 0) + ')' }), el('b', { class: 'num', text: 'x' + breadth.toFixed(2) })),
+        el('div', null, el('span', { text: 'Chains (' + (row.chains ? row.chains.length : 0) + ', capped at ' + model.breadth_max_chains + ')' }), el('b', { class: 'num', text: 'x' + breadth.toFixed(2) })),
         el('div', { class: 'total' }, el('span', { text: 'Implied value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }))
       ),
       el('p', { class: 'sub', text: 'Model ' + DATA.model_version + ': the page recomputes this row as ' + fmtUsd(recomputed) + (recomputed === row.implied_value_usd ? ', the same number the board carries.' : ', which differs from the board: the data would be stale.') + ' This is an estimate, not a price.' })
     ));
+    var planCapital = capitalFor(row);
+    var planHold = holdDaysFor(row.age_days);
+    var planChain = chainOf(row);
+    var planSecondChain = row.chains && row.chains.length > 1 ? row.chains[1] : planChain;
+    var planWeeks = Math.ceil(planHold / 7);
+    var planWeeklyGas = planChain.toLowerCase() === 'ethereum' ? 5 : 1;
+    var planGasTotal = 3 + gasUsd(planChain) + gasUsd(planSecondChain) + planWeeklyGas * planWeeks;
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm plan — seven steps, with cost and time' }),
+      el('p', { class: 'sub', text: 'Plan total: $' + planCapital + ' of capital held for ' + planHold + ' days, plus about $' + planGasTotal.toFixed(2) + ' of gas across setup and the weekly actions.' }),
       el('ol', { class: 'steps' }, steps.map(function (s) {
         var at = s.indexOf(' Cost: ');
         var action = at >= 0 ? s.slice(0, at) : s;
@@ -496,8 +504,8 @@
     else tableSlot.appendChild(boardTable());
     if (sandboxNote) {
       sandboxNote.textContent = state.sandbox
-        ? 'Sandbox live: the board above is re-scored with your constants. The published board uses base ' + DATA.model.base_multiple + ', growth weight ' + DATA.model.growth_weight + ', maturity floor ' + DATA.model.maturity_floor + '.'
-        : 'Change a constant and the board re-scores live. The ranked board above uses the published constants until you move a slider.';
+        ? 'Sandbox live: the board below is re-scored with your constants. The published board uses base ' + DATA.model.base_multiple + ', growth weight ' + DATA.model.growth_weight + ', maturity floor ' + DATA.model.maturity_floor + '.'
+        : 'Change a constant and the board re-scores live. The ranked board below uses the published constants until you move a slider.';
       sandboxNote.className = state.sandbox ? 'sandbox-live' : 'sandbox-note';
     }
     var pressed = document.querySelectorAll('.tabs button');
